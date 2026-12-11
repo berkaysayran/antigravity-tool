@@ -1,0 +1,11 @@
+hindsight-gateway/
+jobs/
+*.bak*
+node_modules/
+__pycache__/
+.venv/
+logs/
+*.log
+.env*
+allowed-emails.txt
+gateway.env
