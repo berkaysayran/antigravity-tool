@@ -2,12 +2,24 @@
 
 A small local MCP server (Node, stdio) that lets Claude Desktop hand jobs to Google's Antigravity CLI, `agy`. Use it to get a review, an analysis or a plan from another model, or to have code changes made in a separate copy of your project. Jobs are read-only by default.
 
+## Let Claude set it up
+
+Open Claude Code (in a terminal, or the Code tab of the Claude desktop app) and say:
+
+```
+Set up https://github.com/berkaysayran/antigravity-tool for me.
+```
+
+Claude follows [CLAUDE.md](CLAUDE.md): it installs what is missing, including `agy`, registers the tool and tells you what it is about to change. You sign in to Google yourself in your browser and restart Claude Desktop. A plain Claude chat cannot run commands, so use Claude Code for this.
+
+The rest of this page is the manual way.
+
 ## Requirements
 
 - Claude Desktop, or another MCP client that can start a local stdio server
 - Node.js
 - Git
-- `agy`, installed and signed in. It must be on `PATH`, or set `AGY_PATH` to it.
+- `agy`, installed and signed in (`agy login`). It must be on `PATH`, or set `AGY_PATH` to it.
 - A project that is a Git repository with a remote you can clone and pull from
 - Optional: a test command, if jobs should run your tests
 - Optional: a Hindsight memory server set up in `agy`, if jobs should be able to search past decisions
@@ -23,15 +35,18 @@ There are no npm packages to install.
    git clone https://github.com/berkaysayran/antigravity-tool.git <tool-folder>
    ```
 
-2. Make a review copy of your project next to the real folder. For a project in `<parent>/<name>`:
+2. Install `agy` and sign in with your Google account. On Windows:
 
    ```
-   git clone <repository-url> <parent>/<name>-review
+   winget install --id Google.AntigravityCLI
+   agy login
    ```
 
-   The `<name>-work` copy for write jobs is cloned automatically on the first write job.
+   For other systems, see [Google's install page](https://antigravity.google/docs/getting-started?tab=cli).
 
-3. To use more than one project, set the `AGY_PROJECTS` environment variable to a comma-separated list of their folder names. The folder you pass in is always allowed and is the default. All projects must sit in the same parent folder, each with its own `-review` copy.
+3. To use more than one project, set the `AGY_PROJECTS` environment variable to a comma-separated list of their folder names. The folder you pass in is always allowed and is the default. All projects must sit in the same parent folder.
+
+   You do not make any copies yourself. For a project in `<parent>/<name>`, the first job clones `<parent>/<name>-review` from the project's `origin` remote, and the first write job clones `<parent>/<name>-work`.
 
 4. Register the server in the Claude Desktop config, giving it your project folder:
 

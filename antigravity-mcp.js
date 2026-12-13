@@ -13,7 +13,7 @@ const readline = require('readline');
 const GIVEN = path.resolve(process.argv[2] || '.');
 const ROOT = path.dirname(GIVEN);
 const DEFAULT_NAME = path.basename(GIVEN).toLowerCase().replace(/-review$/, '');
-// Only these projects may be used; each has a clean "<name>-review" clone and a "<name>-work" clone next to the real folder.
+// Only these projects may be used; each gets a clean "<name>-review" clone and a "<name>-work" clone next to the real folder.
 const EXTRA_PROJECTS = (process.env.AGY_PROJECTS || '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean);
 const PROJECTS = new Set([DEFAULT_NAME, ...EXTRA_PROJECTS]);
 // Write jobs get their own copy, so unfinished changes never mix with reviews or the real folder.
@@ -96,8 +96,8 @@ function checkGitConfig(dir) {
 const run = (cmd, args, timeout, dir) => new Promise((resolve) => {
   let full = args;
   if (cmd === 'git') {
-    // clone runs in the folder above the copies, every other Git call inside a copy
-    if (args[0] !== 'clone') { try { checkGitConfig(dir); } catch (e) { return resolve({ ok: false, out: '', err: e.message }); } }
+    // clone and -C run in the folder above the copies, every other Git call inside a copy
+    if (args[0] !== 'clone' && args[0] !== '-C') { try { checkGitConfig(dir); } catch (e) { return resolve({ ok: false, out: '', err: e.message }); } }
     // Hooks and file system monitors are switched off as well
     full = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args];
   }
@@ -109,7 +109,7 @@ const run = (cmd, args, timeout, dir) => new Promise((resolve) => {
 
 function checkCopy(dir) {
   if (!fs.existsSync(path.join(dir, '.git'))) {
-    throw new Error(`The copy ${dir} does not exist yet. The user needs to git clone the project there first.`);
+    throw new Error(`The copy ${dir} does not exist yet. It is made by the first job: start one.`);
   }
   const secret = fs.readdirSync(dir).find((f) => /^\.env/i.test(f) && f !== '.env.example');
   if (secret) throw new Error(`The copy ${dir} contains ${secret}. Not running; tell the user.`);
@@ -141,8 +141,28 @@ function findBlocked(dir) {
   return null;
 }
 
-async function ensureWorkCopy({ PROJECT, WORK }) {
+// The first job makes the "<name>-review" copy from the real folder's remote. Only the remote address is read there.
+async function ensureReviewCopy({ name, PROJECT }) {
+  if (fs.existsSync(path.join(PROJECT, '.git'))) return;
+  const real = path.join(ROOT, name);
+  // Without its own .git, Git would answer for a repository further up
+  const found = fs.existsSync(path.join(real, '.git'))
+    && await run('git', ['-C', real, 'remote', 'get-url', 'origin'], 10000, ROOT);
+  if (!found || !found.ok || !found.out) {
+    throw new Error(`Could not create ${PROJECT}: ${real} is not a Git repository with an "origin" remote. ` +
+      'Tell the user to push the project to a remote first.');
+  }
+  // A password or token in the address must not end up in a copy that jobs can read
+  let url = found.out.replace(/^(https?:\/\/)[^/@]*@/i, '$1');
+  if (/^\.\.?[\\/]/.test(url)) url = path.resolve(real, url);
+  const cloned = await run('git', ['clone', '--quiet', '--', url, PROJECT], 120000, ROOT);
+  if (!cloned.ok) throw new Error(`Could not create the review copy: ${cloned.err}`);
+}
+
+async function ensureWorkCopy(paths) {
+  const { PROJECT, WORK } = paths;
   if (fs.existsSync(path.join(WORK, '.git'))) return;
+  await ensureReviewCopy(paths);
   checkCopy(PROJECT);
   const url = await run('git', ['remote', 'get-url', 'origin'], 10000, PROJECT);
   if (!url.ok) throw new Error('Could not read the remote address from the review copy.');
@@ -305,7 +325,7 @@ async function start({ task, role = 'normal', model, write = false, keep_changes
     }
     const writing = write === true;
     const dir = writing ? paths.WORK : paths.PROJECT;
-    if (writing) await ensureWorkCopy(paths);
+    await (writing ? ensureWorkCopy(paths) : ensureReviewCopy(paths));
     checkCopy(dir);
     const pending = writing ? await snapshot(dir) : '';
     if (pending && keep_changes !== true) {
