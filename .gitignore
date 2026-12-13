@@ -1,0 +1,11 @@
+jobs/
+*.bak*
+node_modules/
+__pycache__/
+.venv/
+logs/
+*.log
+.env*
+launcher/config.psd1
+launcher/settings.json
+launcher/next-job.txt
