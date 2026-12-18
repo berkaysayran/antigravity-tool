@@ -109,10 +109,11 @@ The copies follow the remote, so push your own commits before asking for a revie
 
 | Tool | What it does |
 | --- | --- |
-| `antigravity_start` | Starts a job and returns its id. One job runs at a time. Set `write` to let it edit the work copy. |
+| `antigravity_start` | Starts a job and returns its id. Up to 3 jobs run at once (`AGY_MAX_JOBS`, 1 to 8); more wait in a queue and start by themselves. Set `write` to let it edit a work copy. Each write job gets its own copy (`<name>-work`, `<name>-work-2`, ...), chosen with `slot` or picked free and clean. |
+| `antigravity_jobs` | Lists the session's jobs with state, model, kind and age. |
 | `antigravity_check` | Returns the status or result of a job, waiting up to 45 seconds. |
-| `antigravity_diff` | Shows the changes in the work copy. |
-| `antigravity_set_aside` | Moves the work copy's changes into `git stash`. |
+| `antigravity_diff` | Shows the changes in a work copy (`slot`, default 1). |
+| `antigravity_set_aside` | Moves a work copy's changes into `git stash` (`slot`, default 1). |
 | `antigravity_usage` | Shows the remaining Antigravity quota. |
 
 Finished results are saved in `jobs/` next to the script. A job stops after 20 minutes, and a job that is still running when Claude Desktop restarts is interrupted.
